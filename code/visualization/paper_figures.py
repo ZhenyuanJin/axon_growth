@@ -214,11 +214,11 @@ def plot_injection_deviation_performance(ax, deviation_by_area, performance_by_a
     cf.set_ax(ax, xlabel='Injection deviation level', ylabel='correlation')
 
 
-def plot_direction_preference_performance(ax, preference_by_area, performance_by_area):
+def plot_direction_preference_performance(ax, preference_by_area, performance_by_area, xlabel='Direction preference', text_y=0.2):
     x = [preference_by_area[area] for area in performance_by_area]
     y = [performance_by_area[area] for area in performance_by_area]
-    cf.plt_linregress(ax, x, y, show_list=['p', 'r'], text_kwargs={'text_x': 0.02, 'text_y': 0.2}, text_size=cf.LABEL_SIZE * 0.75)
-    cf.set_ax(ax, xlabel='Direction preference', ylabel='correlation')
+    cf.plt_linregress(ax, x, y, show_list=['p', 'r'], text_kwargs={'text_x': 0.02, 'text_y': text_y}, text_size=cf.LABEL_SIZE * 0.75)
+    cf.set_ax(ax, xlabel=xlabel, ylabel='correlation')
 
 
 def plot_2d_3d_distance_scatter(ax, distance_2d, distance_3d):
@@ -722,6 +722,34 @@ class PaperFig:
         add_multi_panel_tags(axes_by_name, self.dataset_name_list)
         add_multi_panel_titles(subfigures, self.dataset_name_list, self.animal_list)
         cf.save_fig(fig, self.figdir + '/direction_preference_performance', **self.save_fig_kwargs)
+
+    def plot_direction_preference_performance_comparison(self):
+        fig, subfigures, axes_by_name = get_multi_panel_figure(
+            self.dataset_name_list, get_ax_kwargs={'nrows': 2},
+            get_suitable_fig_size_kwargs={'nrows': 2, 'which': 'adjust_params_custom'})
+        for name in self.dataset_name_list:
+            info = self.animal_info_by_name[name]
+            data = self.data_matrix_by_name[name]
+            model = self.masked_model_matrix_by_name[name]
+            performance = uf.area_level_correlation(data, model, info.animal, info.dataset_key, diagonal=False)
+
+            # Reuse the same empirical angle samples for both references.
+            data_angles = uf.get_angle_distribution_from_SC_dispersion(
+                info.animal, info.dataset_key, data, scale_value=10000)
+            model_angles = uf.get_angle_distribution_from_SC_dispersion(
+                info.animal, info.dataset_key, cf.replace_df_diagonal(model, 0), scale_value=10000)
+            uniform = {area: uf.angle_ks_with_uniform(data_angles[area]) for area in performance}
+            kuiper = {area: uf.angle_kuiper_distance(data_angles[area], model_angles[area]) for area in performance}
+
+            upper, lower = axes_by_name[name]
+            plot_direction_preference_performance(upper, uniform, performance, 'Direction preference (vs. uniform)')
+            plot_direction_preference_performance(lower, kuiper, performance, 'Direction preference (vs. model)', text_y=0.215)
+        add_multi_panel_tags(axes_by_name, self.dataset_name_list)
+        add_multi_panel_titles(subfigures, self.dataset_name_list, self.animal_list)
+        # Include long labels extending beyond their subfigure in the tight export.
+        labels = [ax.xaxis.label for axes in axes_by_name.values() for ax in axes]
+        cf.save_fig(fig, self.figdir + '/direction_preference_performance_comparison',
+                    bbox_extra_artists=[*subfigures.values(), *labels], **self.save_fig_kwargs)
 
     def table_1(self):
         proportions = {}

@@ -2201,6 +2201,19 @@ def angle_ks_with_uniform(angle_list):
     return np.min(ks_distance_list)
 
 
+def angle_kuiper_distance(data_angles, model_angles):
+    """Compare circular samples by the range of their empirical CDF difference."""
+    data = np.sort(np.mod(data_angles, 2 * np.pi))
+    model = np.sort(np.mod(model_angles, 2 * np.pi))
+    if not data.size or not model.size:
+        raise ValueError('Both angle samples must be nonempty.')
+    # Evaluate both jumps together at tied angles.
+    angles = np.union1d(data, model)
+    data_cdf = np.searchsorted(data, angles, side='right') / data.size
+    model_cdf = np.searchsorted(model, angles, side='right') / model.size
+    return np.ptp(data_cdf - model_cdf)
+
+
 def get_angle_distribution_from_SC_dispersion(animal, dataset_key, SC, scale_value):
     animal_info = AnimalInfo(animal, dataset_key)
     target_name = animal_info.target_name
